@@ -135,3 +135,74 @@ def update_depreciation(updates_to_persist):
             print(f"Error updating depreciation: {ex}")
         finally:
             conn.close()
+
+def search_asset(search_term):
+    """Searches for an asset by its ID or name."""
+    conn = get_db_connection()
+    if not conn:
+        return []
+
+    try:
+        cursor = conn.cursor()
+        if search_term.isdigit():
+            # Search by ID if the term is a number
+            cursor.execute("SELECT * FROM ActivosFijos WHERE asset_id = ?", int(search_term))
+        else:
+            # Search by name using a LIKE query for partial matches
+            cursor.execute("SELECT * FROM ActivosFijos WHERE name LIKE ?", f"%{search_term}%")
+        return cursor.fetchall()
+    except pyodbc.Error as ex:
+        print(f"Error searching for asset: {ex}")
+        return []
+    finally:
+        conn.close()
+
+def get_asset_deprecation_history(asset_id):
+    """
+    Retrieves and calculates the annual depreciation history for a specific asset.
+    This function simulates the history as there is no dedicated history table.
+    """
+    conn = get_db_connection()
+    if not conn:
+        return None, []
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM ActivosFijos WHERE asset_id = ?", asset_id)
+        asset_data = cursor.fetchone()
+
+        if not asset_data:
+            return None, []
+
+        from asset import Asset
+        asset = Asset(asset_data)
+
+        history = []
+        # Calculate what the accumulated depreciation would have been year by year
+        annual_dep = asset.original_value / asset.useful_life_years
+        current_accumulated = 0
+
+        for year in range(1, asset.useful_life_years + 1):
+            current_accumulated += annual_dep
+            if current_accumulated > asset.original_value:
+                current_accumulated = asset.original_value
+
+            book_value = asset.original_value - current_accumulated
+
+            history.append({
+                "year": asset.acquisition_date.year + year,
+                "annual_depreciation": annual_dep,
+                "accumulated_depreciation": current_accumulated,
+                "book_value": book_value
+            })
+
+            if book_value <= 0:
+                break # Stop if fully depreciated
+
+        return asset, history
+
+    except pyodbc.Error as ex:
+        print(f"Error retrieving asset history: {ex}")
+        return None, []
+    finally:
+        conn.close()

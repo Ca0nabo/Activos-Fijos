@@ -119,6 +119,47 @@ def calculate_depreciation_flow():
     print("-" * 110)
     print(f"Gasto Total de Depreciación Anual para {current_year}: {total_annual_depreciation:.2f}")
 
+def search_asset_flow():
+    """Handles the user flow for searching an asset."""
+    search_term = input("Ingrese el ID o nombre del activo a buscar: ")
+    assets_data = database_manager.search_asset(search_term)
+
+    if not assets_data:
+        print("No se encontraron activos que coincidan con la búsqueda.")
+        return
+
+    print("\n--- Resultados de la Búsqueda ---")
+    header = ("ID", "Nombre", "Fecha de Adquisición", "Valor Original", "Estado", "Ubicación")
+    print(f"{header[0]:<5} {header[1]:<20} {header[2]:<25} {header[3]:<15} {header[4]:<10} {header[5]:<20}")
+    print("-" * 100)
+
+    for asset_data in assets_data:
+        asset = Asset(asset_data)
+        print(f"{asset.asset_id:<5} {asset.name:<20} {str(asset.acquisition_date):<25} {asset.original_value:<15.2f} {asset.current_status:<10} {asset.location:<20}")
+
+def view_asset_deprecation_history_flow():
+    """Handles the user flow for viewing the depreciation history of an asset."""
+    try:
+        asset_id = int(input("Ingrese el ID del activo para ver su historial de depreciación: "))
+        asset, history = database_manager.get_asset_deprecation_history(asset_id)
+
+        if not asset:
+            print(f"No se encontró ningún activo con el ID: {asset_id}")
+            return
+
+        print(f"\n--- Historial de Depreciación para: {asset.name} (ID: {asset.asset_id}) ---")
+        header = ("Año", "Depreciación Anual", "Depreciación Acumulada", "Valor Contable")
+        print(f"{header[0]:<10} {header[1]:<20} {header[2]:<25} {header[3]:<15}")
+        print("-" * 75)
+
+        for record in history:
+            print(f"{record['year']:<10} {record['annual_depreciation']:<20.2f} {record['accumulated_depreciation']:<25.2f} {record['book_value']:<15.2f}")
+
+    except ValueError:
+        print("Entrada no válida. El ID del activo debe ser un número.")
+    except Exception as e:
+        print(f"Ocurrió un error: {e}")
+
 def main_menu():
     """Displays the main menu and handles user input."""
     database_manager.initialize_database()
@@ -130,9 +171,11 @@ def main_menu():
         print("3. Actualizar detalles del activo")
         print("4. Desactivar un activo")
         print("5. Calcular reporte anual de depreciación")
-        print("6. Salir")
+        print("6. Buscar Activo")
+        print("7. Ver Historial de Depreciación de un Activo")
+        print("8. Salir")
 
-        choice = input("Ingrese su elección (1-6): ")
+        choice = input("Ingrese su elección (1-8): ")
 
         if choice == '1':
             create_asset_flow()
@@ -145,10 +188,14 @@ def main_menu():
         elif choice == '5':
             calculate_depreciation_flow()
         elif choice == '6':
+            search_asset_flow()
+        elif choice == '7':
+            view_asset_deprecation_history_flow()
+        elif choice == '8':
             print("Saliendo de la aplicación.")
             break
         else:
-            print("Elección no válida. Ingrese un número entre 1 y 6.")
+            print("Elección no válida. Ingrese un número entre 1 y 8.")
 
 if __name__ == '__main__':
     main_menu()
